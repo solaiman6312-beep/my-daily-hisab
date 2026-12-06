@@ -216,3 +216,4 @@ export function CalculatorModal({
       </div>
     </div>
   );
+}
