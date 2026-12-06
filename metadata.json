@@ -1,0 +1,6 @@
+{
+  "name": "My Daily Hisab",
+  "description": "Personal finance, wallet, and loan ledger application with offline localStorage persistence and JSON backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
