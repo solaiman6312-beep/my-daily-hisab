@@ -106,13 +106,19 @@ export function BackupRestoreScreen({
         text: t(language, 'signInCancelled'),
       };
     }
+    if (lower.includes('requested action is invalid') || lower.includes('firebaseapp')) {
+      return {
+        type: 'warning',
+        text: 'Mobile Google sign-in is not configured for this app build ("The requested action is invalid"). Please use Backup Now (Share/Save JSON) or PC backup file.',
+      };
+    }
     return {
       type: 'error',
       text: rawMsg || 'Google Sign-In failed.',
     };
   };
 
-  const handleBackupNow = () => {
+  const handleBackupNow = async () => {
     onClearCloudSyncStatus();
     const now = getNowDhaka();
     const exportPayload: AppState = {
@@ -120,22 +126,53 @@ export function BackupRestoreScreen({
       lastBackupAt: now.iso,
     };
     const json = JSON.stringify(exportPayload, null, 2);
+    const fileDate = formatDateDDMMYYYY(now.date).replace(/\//g, '-');
+    const filename = `my-daily-hisab-backup-${fileDate}.json`;
+    const file = new File([json], filename, { type: 'application/json' });
+
+    const isCapacitor =
+      typeof window !== 'undefined' &&
+      Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
+
+    let sharedViaNativeSheet = false;
+    if (
+      isCapacitor &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [file] })
+    ) {
+      try {
+        await navigator.share({
+          title: filename,
+          text: `My Daily Hisab Backup (${filename})`,
+          files: [file],
+        });
+        sharedViaNativeSheet = true;
+      } catch (shareErr) {
+        const errName = shareErr instanceof Error ? shareErr.name : '';
+        if (errName === 'AbortError') {
+          return;
+        }
+      }
+    }
+
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    const fileDate = formatDateDDMMYYYY(now.date).replace(/\//g, '-');
-    const filename = `my-daily-hisab-backup-${fileDate}.json`;
     a.download = filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
 
     onMarkBackedUp(now.iso);
     setStatusMessage({
       type: 'success',
-      text: `${t(language, 'backupNow')}: ${filename}`,
+      text: sharedViaNativeSheet
+        ? `${t(language, 'backupNow')}: ${filename} (Shared)`
+        : `${t(language, 'backupNow')}: ${filename}`,
     });
   };
 
@@ -323,7 +360,6 @@ export function BackupRestoreScreen({
       </header>
 
       <main className="max-w-4xl mx-auto px-4 pt-5 space-y-5">
-        {/* Status Summary */}
         <section className="rounded-2xl bg-[#1C2331] border border-white/8 p-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="rounded-xl bg-[#111727] border border-white/6 p-4">
             <p className="text-xs font-medium text-[#AAB4C5]">{t(language, 'lastBackup')}</p>
@@ -349,7 +385,6 @@ export function BackupRestoreScreen({
           </div>
         </section>
 
-        {/* Status Feedback */}
         {(() => {
           const isSyncing = cloudSyncStatus === 'syncing';
           const showCloudPermissionError =
@@ -455,7 +490,6 @@ export function BackupRestoreScreen({
           );
         })()}
 
-        {/* Google Account Sign-In & Auto Backup Section */}
         <section className="rounded-2xl bg-[#1C2331] border border-white/8 p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
@@ -492,7 +526,6 @@ export function BackupRestoreScreen({
             </div>
           ) : (
             <>
-              {/* Connect / Disconnect Row */}
               <div className="flex flex-wrap items-center gap-3">
                 {(!isConnected || !hasDriveToken) && (
                   <button
@@ -548,7 +581,6 @@ export function BackupRestoreScreen({
                 </p>
               )}
 
-              {/* Auto Backup Toggle */}
               <div className="rounded-xl bg-[#111727] border border-white/8 p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-white">
@@ -575,7 +607,6 @@ export function BackupRestoreScreen({
                 </button>
               </div>
 
-              {/* Manual Cloud Sync & Cloud Restore */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -603,7 +634,6 @@ export function BackupRestoreScreen({
           )}
         </section>
 
-        {/* Local JSON Backup & Restore */}
         <section className="rounded-2xl bg-[#1C2331] border border-white/8 p-5 space-y-4">
           <h2 className="text-sm sm:text-base font-bold text-white">
             {t(language, 'localBackupSection')}
@@ -612,7 +642,7 @@ export function BackupRestoreScreen({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <button
               type="button"
-              onClick={handleBackupNow}
+              onClick={() => void handleBackupNow()}
               className="min-h-[56px] rounded-2xl bg-[#00C99A] hover:bg-[#00B388] text-[#0A1019] font-bold text-base flex items-center justify-center gap-2.5 transition-colors shadow-lg shadow-[#00C99A]/15"
             >
               <Download className="w-5 h-5" />
@@ -638,7 +668,6 @@ export function BackupRestoreScreen({
           </div>
         </section>
 
-        {/* Offline / Storage Disclaimer */}
         <section className="rounded-2xl bg-[#1C2331] border border-white/8 p-5 flex items-start gap-3.5">
           <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
           <p className="text-sm text-[#AAB4C5] leading-relaxed">
@@ -647,7 +676,6 @@ export function BackupRestoreScreen({
         </section>
       </main>
 
-      {/* Confirm Cloud Overwrite */}
       <ConfirmModal
         open={confirmCloudOverwrite}
         title={t(language, 'confirmCloudOverwriteTitle')}
@@ -656,12 +684,11 @@ export function BackupRestoreScreen({
         cancelLabel={t(language, 'cancel')}
         onConfirm={() => {
           setConfirmCloudOverwrite(false);
-          runCloudSync();
+          void runCloudSync();
         }}
         onCancel={() => setConfirmCloudOverwrite(false)}
       />
 
-      {/* Safe Restore Confirmation Modal (Local or Cloud) */}
       <ConfirmModal
         open={Boolean(pendingCandidate)}
         title={
