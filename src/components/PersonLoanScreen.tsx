@@ -180,17 +180,17 @@ export function PersonLoanScreen({
             <div
               className={`px-2.5 py-1.5 rounded-xl text-right border ${
                 isReceivable
-                  ? 'bg-[#F4405F]/12 border-[#F4405F]/35 text-[#F4405F]'
-                  : isPayable
                   ? 'bg-[#00C99A]/12 border-[#00C99A]/35 text-[#00C99A]'
+                  : isPayable
+                  ? 'bg-[#F4405F]/12 border-[#F4405F]/35 text-[#F4405F]'
                   : 'bg-[#1C2331] border-white/10 text-[#AAB4C5]'
               }`}
             >
               <div className="text-[10px] font-semibold uppercase tracking-wide leading-none">
                 {isReceivable
-                  ? t(language, 'receivable')
+                  ? 'Will Receive'
                   : isPayable
-                  ? t(language, 'payable')
+                  ? 'I Will Pay'
                   : t(language, 'settled')}
               </div>
               <div className="text-xs sm:text-sm font-bold font-mono-num mt-0.5 leading-tight">
@@ -268,11 +268,11 @@ export function PersonLoanScreen({
           )}
 
           <form onSubmit={handleConfirm} className="space-y-4">
-            {/* Two side-by-side amount input fields: "৳ Payable" and "৳ Received" (NO "Sold") */}
+            {/* Two side-by-side amount input fields: "I Will Pay" (red) and "Will Receive" (green) */}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="flex items-center justify-between text-xs font-semibold text-[#F4405F] mb-1.5">
-                  <span>{t(language, 'payableInputLabel')}</span>
+                  <span>I Will Pay</span>
                   <span className="text-[11px] font-normal text-[#AAB4C5]">
                     {t(language, 'payableInputHint')}
                   </span>
@@ -299,7 +299,7 @@ export function PersonLoanScreen({
 
               <div>
                 <label className="flex items-center justify-between text-xs font-semibold text-[#00C99A] mb-1.5">
-                  <span>{t(language, 'receivedInputLabel')}</span>
+                  <span>Will Receive</span>
                   <span className="text-[11px] font-normal text-[#AAB4C5]">
                     {t(language, 'receivedInputHint')}
                   </span>
@@ -369,16 +369,16 @@ export function PersonLoanScreen({
                 <span
                   className={`font-bold font-mono-num ${
                     previewNet > 0
-                      ? 'text-[#F4405F]'
-                      : previewNet < 0
                       ? 'text-[#00C99A]'
+                      : previewNet < 0
+                      ? 'text-[#F4405F]'
                       : 'text-[#AAB4C5]'
                   }`}
                 >
                   {previewNet > 0
-                    ? `${t(language, 'receivable')} ${formatBDT(previewNet, { showDecimals })}`
+                    ? `Will Receive ${formatBDT(previewNet, { showDecimals })}`
                     : previewNet < 0
-                    ? `${t(language, 'payable')} ${formatBDT(Math.abs(previewNet), { showDecimals })}`
+                    ? `I Will Pay ${formatBDT(Math.abs(previewNet), { showDecimals })}`
                     : t(language, 'settled')}
                 </span>
               </div>
@@ -419,8 +419,8 @@ export function PersonLoanScreen({
                     <p className="text-sm font-medium text-white truncate">
                       {entry.description ||
                         (entry.payablePoisha > 0
-                          ? t(language, 'payableInputLabel')
-                          : t(language, 'receivedInputLabel'))}
+                          ? 'I Will Pay'
+                          : 'Will Receive')}
                     </p>
                     <p className="text-xs text-[#AAB4C5] mt-0.5">
                       {formatDisplayDate(entry.date, language)} · {formatDisplayTime(entry.time)}
@@ -559,10 +559,4 @@ export function PersonLoanScreen({
         danger
         onConfirm={() => {
           if (entryToDelete) onDeleteLoanEntry(entryToDelete.id);
-          setEntryToDelete(null);
-        }}
-        onCancel={() => setEntryToDelete(null)}
-      />
-    </div>
-  );
-}
+          setEntryTo
