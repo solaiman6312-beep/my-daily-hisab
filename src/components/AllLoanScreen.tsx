@@ -102,13 +102,13 @@ export function AllLoanScreen({
       </header>
 
       <main className="max-w-5xl mx-auto px-4 pt-4 space-y-4">
-        {/* Top Summary Card split into Total Receivable (red) and Total Payable (green) */}
+        {/* Top Summary Card split into Total Receivable (green) and Total Payable (red) */}
         <section className="rounded-2xl bg-[#1C2331] border border-white/8 p-4 grid grid-cols-2 divide-x divide-white/10">
           <div className="pr-4 text-center">
             <p className="text-xs font-medium text-[#AAB4C5]">
               {t(language, 'totalReceivable')}
             </p>
-            <p className="text-xl sm:text-2xl font-bold text-[#F4405F] font-mono-num mt-1">
+            <p className="text-xl sm:text-2xl font-bold text-[#00C99A] font-mono-num mt-1">
               {formatBDT(totalReceivablePoisha, { showDecimals })}
             </p>
           </div>
@@ -116,7 +116,7 @@ export function AllLoanScreen({
             <p className="text-xs font-medium text-[#AAB4C5]">
               {t(language, 'totalPayable')}
             </p>
-            <p className="text-xl sm:text-2xl font-bold text-[#00C99A] font-mono-num mt-1">
+            <p className="text-xl sm:text-2xl font-bold text-[#F4405F] font-mono-num mt-1">
               {formatBDT(totalPayablePoisha, { showDecimals })}
             </p>
           </div>
@@ -189,9 +189,9 @@ export function AllLoanScreen({
                       <span
                         className={`text-sm sm:text-base font-bold font-mono-num ${
                           isReceivable
-                            ? 'text-[#F4405F]'
-                            : isPayable
                             ? 'text-[#00C99A]'
+                            : isPayable
+                            ? 'text-[#F4405F]'
                             : 'text-[#AAB4C5]'
                         }`}
                       >
@@ -297,7 +297,7 @@ export function AllLoanScreen({
                     onClick={() => setOpeningDirection('receive')}
                     className={`min-h-[42px] px-3 rounded-xl text-xs font-semibold border transition-colors ${
                       openingDirection === 'receive'
-                        ? 'bg-[#F4405F]/15 border-[#F4405F] text-[#F4405F]'
+                        ? 'bg-[#00C99A]/15 border-[#00C99A] text-[#00C99A]'
                         : 'bg-[#111727] border-white/10 text-[#AAB4C5] hover:text-white'
                     }`}
                   >
@@ -308,7 +308,7 @@ export function AllLoanScreen({
                     onClick={() => setOpeningDirection('pay')}
                     className={`min-h-[42px] px-3 rounded-xl text-xs font-semibold border transition-colors ${
                       openingDirection === 'pay'
-                        ? 'bg-[#00C99A]/15 border-[#00C99A] text-[#00C99A]'
+                        ? 'bg-[#F4405F]/15 border-[#F4405F] text-[#F4405F]'
                         : 'bg-[#111727] border-white/10 text-[#AAB4C5] hover:text-white'
                     }`}
                   >
