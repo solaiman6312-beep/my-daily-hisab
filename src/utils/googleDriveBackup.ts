@@ -1,9 +1,11 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   User,
 } from 'firebase/auth';
@@ -50,10 +52,27 @@ export const isGoogleOAuthConfigured = Boolean(
 let cachedAccessToken: string | null = null;
 let isSigningIn = false;
 
+function isNativeCapacitorApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return Boolean(cap?.isNativePlatform?.());
+}
+
 function getFirebaseAuth() {
   if (!isGoogleOAuthConfigured) return null;
   const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
   return getAuth(app);
+}
+
+function buildDriveProvider(forceConsent = false): GoogleAuthProvider {
+  const provider = new GoogleAuthProvider();
+  for (const scope of DRIVE_SCOPES) {
+    provider.addScope(scope);
+  }
+  provider.setCustomParameters({
+    prompt: forceConsent ? 'consent select_account' : 'select_account',
+  });
+  return provider;
 }
 
 export function initGoogleAuth(
@@ -64,6 +83,21 @@ export function initGoogleAuth(
     onAuthChange({ user: null, hasToken: false });
     return () => {};
   }
+
+  // Handle redirect result if returning from Google sign-in
+  void getRedirectResult(auth)
+    .then((result) => {
+      if (result) {
+        const credential = GoogleAuthProvider.credentialFromResult(result);
+        if (credential?.accessToken) {
+          cachedAccessToken = credential.accessToken;
+        }
+        onAuthChange({ user: result.user, hasToken: Boolean(cachedAccessToken) });
+      }
+    })
+    .catch(() => {
+      // Errors will surface when user triggers sign-in or sync
+    });
 
   return onAuthStateChanged(auth, (user) => {
     if (!user) {
@@ -89,16 +123,15 @@ export async function googleSignIn(forceConsent = false): Promise<{
     throw new Error('Google OAuth credentials are not configured.');
   }
 
-  const provider = new GoogleAuthProvider();
-  for (const scope of DRIVE_SCOPES) {
-    provider.addScope(scope);
-  }
-  provider.setCustomParameters({
-    prompt: forceConsent ? 'consent select_account' : 'select_account',
-  });
+  const provider = buildDriveProvider(forceConsent);
 
   try {
     isSigningIn = true;
+    if (isNativeCapacitorApp()) {
+      await signInWithRedirect(auth, provider);
+      throw new Error('REDIRECT_STARTED');
+    }
+
     const result = await signInWithPopup(auth, provider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
@@ -215,7 +248,6 @@ export async function uploadBackupToGoogleDrive(
   });
 
   if (res.status === 404 && targetFileId) {
-    // File was deleted externally from Drive; retry creating a fresh file
     return uploadBackupToGoogleDrive(payload, null);
   }
   if (!res.ok) {
