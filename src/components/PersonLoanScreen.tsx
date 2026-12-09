@@ -184,7 +184,7 @@ export function PersonLoanScreen({
             >
               <div className="text-[10px] font-semibold uppercase tracking-wide leading-none">
                 {isReceivable
-                  ? 'Will Receive'
+                  ? 'I Will Receive'
                   : isPayable
                   ? 'I Will Pay'
                   : t(language, 'settled')}
@@ -366,7 +366,7 @@ export function PersonLoanScreen({
                   }`}
                 >
                   {previewNet > 0
-                    ? `Will Receive ${formatBDT(previewNet, { showDecimals })}`
+                    ? `I Will Receive ${formatBDT(previewNet, { showDecimals })}`
                     : previewNet < 0
                     ? `I Will Pay ${formatBDT(Math.abs(previewNet), { showDecimals })}`
                     : t(language, 'settled')}
@@ -408,7 +408,7 @@ export function PersonLoanScreen({
                       {entry.description ||
                         (entry.payablePoisha > 0
                           ? 'I Will Pay'
-                          : 'Will Receive')}
+                          : 'I Will Receive')}
                     </p>
                     <p className="text-xs text-[#AAB4C5] mt-0.5">
                       {formatDisplayDate(entry.date, language)} · {formatDisplayTime(entry.time)}
