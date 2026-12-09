@@ -97,7 +97,6 @@ export function PersonLoanScreen({
     setPayableInput(entry.payablePoisha > 0 ? poishaToInputString(entry.payablePoisha) : '');
     setReceivedInput(entry.receivedPoisha > 0 ? poishaToInputString(entry.receivedPoisha) : '');
     setDescription(entry.description);
-    // Preserve original date & time unless explicitly edited
     setDate(entry.date);
     setTime(entry.time);
     setFormError('');
@@ -136,7 +135,6 @@ export function PersonLoanScreen({
     setShowEditPersonModal(false);
   };
 
-  // Compute live preview delta if user typed an amount
   const draftPayable = Math.max(0, parseBDTToPoisha(payableInput));
   const draftReceived = Math.max(0, parseBDTToPoisha(receivedInput));
   const hasDraft = draftPayable > 0 || draftReceived > 0;
@@ -148,7 +146,6 @@ export function PersonLoanScreen({
 
   return (
     <div className="min-h-screen bg-[#0F141E] text-white pb-16">
-      {/* Top Bar: Back arrow, circular avatar, person name, outstanding status badge, 3-dot menu */}
       <header className="sticky top-0 z-30 bg-[#0F141E]/95 backdrop-blur-md border-b border-white/8">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -176,7 +173,6 @@ export function PersonLoanScreen({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {/* Outstanding Status Badge on the right side of the name area */}
             <div
               className={`px-2.5 py-1.5 rounded-xl text-right border ${
                 isReceivable
@@ -198,7 +194,6 @@ export function PersonLoanScreen({
               </div>
             </div>
 
-            {/* Three-dot Menu (Edit person, Delete person) */}
             <div className="relative">
               <button
                 type="button"
@@ -250,7 +245,6 @@ export function PersonLoanScreen({
       </header>
 
       <main className="max-w-5xl mx-auto px-4 pt-4 space-y-5">
-        {/* Entry Form Card */}
         <section className="rounded-2xl bg-[#1C2331] border border-white/8 p-4 sm:p-5">
           {editingEntry && (
             <div className="mb-3 flex items-center justify-between rounded-xl bg-amber-500/12 border border-amber-500/30 px-3 py-2">
@@ -268,7 +262,6 @@ export function PersonLoanScreen({
           )}
 
           <form onSubmit={handleConfirm} className="space-y-4">
-            {/* Two side-by-side amount input fields: "I Will Pay" (red) and "Will Receive" (green) */}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="flex items-center justify-between text-xs font-semibold text-[#F4405F] mb-1.5">
@@ -325,7 +318,6 @@ export function PersonLoanScreen({
               </div>
             </div>
 
-            {/* Description Field */}
             <div>
               <label className="block text-xs font-medium text-[#AAB4C5] mb-1.5">
                 {t(language, 'description')}
@@ -339,7 +331,6 @@ export function PersonLoanScreen({
               />
             </div>
 
-            {/* Date Selector Chip + Editable Time Input (NO photo icon beside date selector) */}
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative flex-1 min-w-[160px]">
                 <DateInputDDMMYYYY
@@ -362,7 +353,6 @@ export function PersonLoanScreen({
               </div>
             </div>
 
-            {/* Live Resulting Balance Preview */}
             {hasDraft && (
               <div className="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-[#111727] border border-white/8">
                 <span className="text-[#AAB4C5]">{t(language, 'netLoan')}</span>
@@ -388,7 +378,6 @@ export function PersonLoanScreen({
               <p className="text-xs font-medium text-[#F4405F]">{formError}</p>
             )}
 
-            {/* Large CONFIRM Button */}
             <button
               type="submit"
               className="w-full h-12 rounded-xl bg-[#00C99A] hover:bg-[#00B388] active:scale-[0.99] text-[#0A1019] font-bold text-sm tracking-wide transition-all shadow-lg shadow-[#00C99A]/15"
@@ -398,7 +387,6 @@ export function PersonLoanScreen({
           </form>
         </section>
 
-        {/* Transaction & Settlement History List */}
         <section className="rounded-2xl bg-[#1C2331] border border-white/8 p-4 sm:p-5">
           <h2 className="text-sm sm:text-base font-semibold text-white mb-3">
             {t(language, 'loanHistory')} ({entries.length})
@@ -469,7 +457,6 @@ export function PersonLoanScreen({
         </section>
       </main>
 
-      {/* Edit Person Modal */}
       {showEditPersonModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
@@ -534,7 +521,6 @@ export function PersonLoanScreen({
         </div>
       )}
 
-      {/* Delete Person Confirmation */}
       <ConfirmModal
         open={confirmDeletePerson}
         title={t(language, 'confirmDeletePersonTitle')}
@@ -549,7 +535,6 @@ export function PersonLoanScreen({
         onCancel={() => setConfirmDeletePerson(false)}
       />
 
-      {/* Delete Loan Entry Confirmation */}
       <ConfirmModal
         open={Boolean(entryToDelete)}
         title={t(language, 'delete')}
@@ -559,4 +544,10 @@ export function PersonLoanScreen({
         danger
         onConfirm={() => {
           if (entryToDelete) onDeleteLoanEntry(entryToDelete.id);
-          setEntryTo
+          setEntryToDelete(null);
+        }}
+        onCancel={() => setEntryToDelete(null)}
+      />
+    </div>
+  );
+}
