@@ -1,300 +1,200 @@
-import { initializeApp, getApps, getApp } from 'firebase/app';
-import {
-  getAuth,
-  getRedirectResult,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  signInWithRedirect,
-  signOut,
-  User,
-} from 'firebase/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
+import { Capacitor } from '@capacitor/core';
+import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
 import { AppState } from '../types/finance';
 import { validateAndNormalizeState } from './storage';
 
-export const DRIVE_SCOPES = ['https://www.googleapis.com/auth/drive.file'];
 export const DRIVE_PERMISSION_DENIED = 'DRIVE_PERMISSION_DENIED';
-const BACKUP_FILE_NAME = 'my-daily-hisab-backup.json';
 
-export class DrivePermissionError extends Error {
-  readonly code = DRIVE_PERMISSION_DENIED;
-  constructor(message = DRIVE_PERMISSION_DENIED) {
-    super(message);
-    this.name = 'DrivePermissionError';
-  }
+const WEB_CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+  'YOUR_WEB_CLIENT_ID.apps.googleusercontent.com';
+
+export const isGoogleOAuthConfigured = Boolean(
+  WEB_CLIENT_ID && !WEB_CLIENT_ID.startsWith('YOUR_')
+);
+
+let currentAccessToken: string | null = null;
+let initialized = false;
+
+async function ensureGoogleAuthInit() {
+  if (initialized) return;
+  GoogleAuth.initialize({
+    clientId: WEB_CLIENT_ID,
+    scopes: ['profile', 'email', 'https://www.googleapis.com/auth/drive.file'],
+    grantOfflineAccess: true,
+  });
+  initialized = true;
 }
 
 export function isDrivePermissionError(err: unknown): boolean {
-  if (err instanceof DrivePermissionError) return true;
-  if (err instanceof Error) {
-    const msg = err.message.toLowerCase();
-    return (
-      err.message === DRIVE_PERMISSION_DENIED ||
-      msg.includes('403') ||
-      msg.includes('insufficient') ||
-      msg.includes('permission') ||
-      msg.includes('access_not_configured')
-    );
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return (
+    msg.includes('403') ||
+    msg.toLowerCase().includes('insufficient') ||
+    msg.toLowerCase().includes('permission')
+  );
+}
+
+export async function googleSignIn(
+  forceConsent = false
+): Promise<{ email: string }> {
+  if (!Capacitor.isNativePlatform()) {
+    throw new Error('Please run on Android app for native Google Sign-In.');
   }
-  return false;
-}
-
-export const isGoogleOAuthConfigured = Boolean(
-  firebaseConfig &&
-    typeof firebaseConfig.apiKey === 'string' &&
-    firebaseConfig.apiKey.length > 0 &&
-    typeof firebaseConfig.oAuthClientId === 'string' &&
-    firebaseConfig.oAuthClientId.length > 0
-);
-
-// In-memory token cache only (never stored in localStorage/sessionStorage)
-let cachedAccessToken: string | null = null;
-let isSigningIn = false;
-
-function isNativeCapacitorApp(): boolean {
-  if (typeof window === 'undefined') return false;
-  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-  return Boolean(cap?.isNativePlatform?.());
-}
-
-function getFirebaseAuth() {
-  if (!isGoogleOAuthConfigured) return null;
-  const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-  return getAuth(app);
-}
-
-function buildDriveProvider(forceConsent = false): GoogleAuthProvider {
-  const provider = new GoogleAuthProvider();
-  for (const scope of DRIVE_SCOPES) {
-    provider.addScope(scope);
-  }
-  provider.setCustomParameters({
-    prompt: forceConsent ? 'consent select_account' : 'select_account',
-  });
-  return provider;
-}
-
-export function initGoogleAuth(
-  onAuthChange: (info: { user: User | null; hasToken: boolean }) => void
-): () => void {
-  const auth = getFirebaseAuth();
-  if (!auth) {
-    onAuthChange({ user: null, hasToken: false });
-    return () => {};
-  }
-
-  // Handle redirect result if returning from Google sign-in
-  void getRedirectResult(auth)
-    .then((result) => {
-      if (result) {
-        const credential = GoogleAuthProvider.credentialFromResult(result);
-        if (credential?.accessToken) {
-          cachedAccessToken = credential.accessToken;
-        }
-        onAuthChange({ user: result.user, hasToken: Boolean(cachedAccessToken) });
-      }
-    })
-    .catch(() => {
-      // Errors will surface when user triggers sign-in or sync
-    });
-
-  return onAuthStateChanged(auth, (user) => {
-    if (!user) {
-      cachedAccessToken = null;
-      onAuthChange({ user: null, hasToken: false });
-    } else if (!isSigningIn) {
-      onAuthChange({ user, hasToken: Boolean(cachedAccessToken) });
+  await ensureGoogleAuthInit();
+  if (forceConsent) {
+    try {
+      await GoogleAuth.signOut();
+    } catch {
+      // ignore signOut error before re-consent
     }
-  });
-}
-
-export function hasInMemoryAccessToken(): boolean {
-  return Boolean(cachedAccessToken);
-}
-
-export async function googleSignIn(forceConsent = false): Promise<{
-  email: string;
-  displayName: string;
-  accessToken: string;
-}> {
-  const auth = getFirebaseAuth();
-  if (!auth) {
-    throw new Error('Google OAuth credentials are not configured.');
   }
-
-  const provider = buildDriveProvider(forceConsent);
-
-  try {
-    isSigningIn = true;
-    if (isNativeCapacitorApp()) {
-      await signInWithRedirect(auth, provider);
-      throw new Error('REDIRECT_STARTED');
-    }
-
-    const result = await signInWithPopup(auth, provider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (!credential?.accessToken) {
-      throw new DrivePermissionError(DRIVE_PERMISSION_DENIED);
-    }
-    cachedAccessToken = credential.accessToken;
-    return {
-      email: result.user.email || 'Google Account',
-      displayName: result.user.displayName || result.user.email || 'Google User',
-      accessToken: cachedAccessToken,
-    };
-  } finally {
-    isSigningIn = false;
+  const user = await GoogleAuth.signIn();
+  const email = user.email;
+  const token = user.authentication?.accessToken || null;
+  if (!email || !token) {
+    throw new Error('NO_ACCESS_TOKEN');
   }
+  currentAccessToken = token;
+  return { email };
 }
 
 export async function googleSignOut(): Promise<void> {
-  cachedAccessToken = null;
-  const auth = getFirebaseAuth();
-  if (auth) {
-    await signOut(auth);
+  currentAccessToken = null;
+  try {
+    await ensureGoogleAuthInit();
+    await GoogleAuth.signOut();
+  } catch {
+    // ignore
   }
 }
 
-async function handleDriveResponseError(res: Response, fallbackLabel: string): Promise<never> {
-  if (res.status === 401) {
-    cachedAccessToken = null;
+async function getValidToken(): Promise<string> {
+  if (currentAccessToken) return currentAccessToken;
+  await ensureGoogleAuthInit();
+  const refreshed = await GoogleAuth.refresh();
+  if (!refreshed?.accessToken) {
     throw new Error('AUTH_EXPIRED');
   }
-  if (res.status === 403) {
-    cachedAccessToken = null;
-    throw new DrivePermissionError(DRIVE_PERMISSION_DENIED);
-  }
-
-  let detail = '';
-  try {
-    const body = (await res.json()) as {
-      error?: { message?: string; status?: string; errors?: { reason?: string }[] };
-    };
-    const reason = body?.error?.errors?.[0]?.reason || '';
-    const status = body?.error?.status || '';
-    const message = body?.error?.message || '';
-    if (
-      reason === 'insufficientPermissions' ||
-      reason === 'accessNotConfigured' ||
-      status === 'PERMISSION_DENIED' ||
-      message.toLowerCase().includes('permission')
-    ) {
-      cachedAccessToken = null;
-      throw new DrivePermissionError(DRIVE_PERMISSION_DENIED);
-    }
-    detail = message;
-  } catch (err) {
-    if (err instanceof DrivePermissionError) {
-      throw err;
-    }
-  }
-
-  throw new Error(detail ? `${fallbackLabel} (${res.status}): ${detail}` : `${fallbackLabel} (${res.status})`);
-}
-
-async function findExistingBackupFileId(accessToken: string): Promise<string | null> {
-  const q = encodeURIComponent(`name = '${BACKUP_FILE_NAME}' and trashed = false`);
-  const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`;
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  if (!res.ok) {
-    await handleDriveResponseError(res, 'Drive search failed');
-  }
-  const data = (await res.json()) as { files?: { id: string }[] };
-  return data.files && data.files.length > 0 ? data.files[0].id : null;
+  currentAccessToken = refreshed.accessToken;
+  return refreshed.accessToken;
 }
 
 export async function uploadBackupToGoogleDrive(
-  payload: AppState,
-  knownFileId?: string | null
-): Promise<{ fileId: string; modifiedTime: string }> {
-  if (!cachedAccessToken) {
-    throw new Error('NO_ACCESS_TOKEN');
-  }
-  const token = cachedAccessToken;
-
-  let targetFileId = knownFileId || null;
-  if (!targetFileId) {
-    targetFileId = await findExistingBackupFileId(token);
-  }
+  appState: AppState,
+  existingFileId?: string | null
+): Promise<{ fileId: string; modifiedTime?: string }> {
+  const token = await getValidToken();
+  const fileName = 'my-daily-hisab-latest-backup.json';
+  const bodyContent = JSON.stringify(appState, null, 2);
 
   const metadata = {
-    name: BACKUP_FILE_NAME,
+    name: fileName,
     mimeType: 'application/json',
   };
-  const boundary = `hisab_boundary_${Date.now()}`;
-  const body =
-    `--${boundary}\r\n` +
-    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-    `${JSON.stringify(metadata)}\r\n` +
-    `--${boundary}\r\n` +
-    `Content-Type: application/json\r\n\r\n` +
-    `${JSON.stringify(payload, null, 2)}\r\n` +
-    `--${boundary}--`;
 
-  const uploadUrl = targetFileId
-    ? `https://www.googleapis.com/upload/drive/v3/files/${targetFileId}?uploadType=multipart&fields=id,modifiedTime`
-    : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime`;
+  const boundary = '-------314159265358979323846';
+  const delimiter = `\r\n--${boundary}\r\n`;
+  const closeDelimiter = `\r\n--${boundary}--`;
 
-  const res = await fetch(uploadUrl, {
-    method: targetFileId ? 'PATCH' : 'POST',
+  const multipartBody =
+    delimiter +
+    'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
+    JSON.stringify(metadata) +
+    delimiter +
+    'Content-Type: application/json\r\n\r\n' +
+    bodyContent +
+    closeDelimiter;
+
+  const url = existingFileId
+    ? `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=multipart&fields=id,modifiedTime`
+    : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime';
+
+  const method = existingFileId ? 'PATCH' : 'POST';
+
+  const res = await fetch(url, {
+    method,
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': `multipart/related; boundary=${boundary}`,
     },
-    body,
+    body: multipartBody,
   });
 
-  if (res.status === 404 && targetFileId) {
-    return uploadBackupToGoogleDrive(payload, null);
+  if (res.status === 401) {
+    currentAccessToken = null;
+    throw new Error('AUTH_EXPIRED');
+  }
+  if (res.status === 403) {
+    throw new Error(DRIVE_PERMISSION_DENIED);
   }
   if (!res.ok) {
-    await handleDriveResponseError(res, 'Drive upload failed');
+    const errText = await res.text();
+    throw new Error(errText || 'Google Drive upload failed.');
   }
 
-  const data = (await res.json()) as { id: string; modifiedTime?: string };
-  return {
-    fileId: data.id,
-    modifiedTime: data.modifiedTime || new Date().toISOString(),
-  };
+  const data = await res.json();
+  return { fileId: data.id, modifiedTime: data.modifiedTime };
 }
 
 export async function downloadBackupFromGoogleDrive(
   knownFileId?: string | null
-): Promise<{ state: AppState; fileId: string } | null> {
-  if (!cachedAccessToken) {
-    throw new Error('NO_ACCESS_TOKEN');
-  }
-  const token = cachedAccessToken;
+): Promise<{ fileId: string; state: AppState } | null> {
+  const token = await getValidToken();
 
-  let targetFileId = knownFileId || null;
-  if (!targetFileId) {
-    targetFileId = await findExistingBackupFileId(token);
-  }
-  if (!targetFileId) {
-    return null;
+  let fileId = knownFileId || null;
+  if (!fileId) {
+    const q = encodeURIComponent(
+      "name = 'my-daily-hisab-latest-backup.json' and trashed = false"
+    );
+    const listRes = await fetch(
+      `https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id,name)`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+
+    if (listRes.status === 401) {
+      currentAccessToken = null;
+      throw new Error('AUTH_EXPIRED');
+    }
+    if (listRes.status === 403) {
+      throw new Error(DRIVE_PERMISSION_DENIED);
+    }
+    if (!listRes.ok) {
+      throw new Error('Failed to list backup files from Google Drive.');
+    }
+
+    const listData = await listRes.json();
+    fileId = listData.files?.[0]?.id || null;
   }
 
-  const res = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${targetFileId}?alt=media`,
+  if (!fileId) return null;
+
+  const contentRes = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
     {
       headers: { Authorization: `Bearer ${token}` },
     }
   );
-  if (res.status === 404) {
-    return null;
+
+  if (contentRes.status === 401) {
+    currentAccessToken = null;
+    throw new Error('AUTH_EXPIRED');
   }
-  if (!res.ok) {
-    await handleDriveResponseError(res, 'Drive download failed');
+  if (contentRes.status === 403) {
+    throw new Error(DRIVE_PERMISSION_DENIED);
+  }
+  if (!contentRes.ok) {
+    throw new Error('Failed to download backup file from Google Drive.');
   }
 
-  const raw = await res.json();
-  const validated = validateAndNormalizeState(raw);
+  const text = await contentRes.text();
+  const parsed = JSON.parse(text);
+  const validated = validateAndNormalizeState(parsed);
   if (!validated) {
-    throw new Error('INVALID_BACKUP_FILE');
+    throw new Error('Invalid backup data in Google Drive.');
   }
 
-  return { state: validated, fileId: targetFileId };
+  return { fileId, state: validated };
 }
