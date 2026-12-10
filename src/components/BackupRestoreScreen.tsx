@@ -132,9 +132,11 @@ export function BackupRestoreScreen({
 
     const isCapacitor =
       typeof window !== 'undefined' &&
-      Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
+      Boolean(
+        (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+          .Capacitor?.isNativePlatform?.()
+      );
 
-    let sharedViaNativeSheet = false;
     if (
       isCapacitor &&
       typeof navigator !== 'undefined' &&
@@ -148,7 +150,12 @@ export function BackupRestoreScreen({
           text: `My Daily Hisab Backup (${filename})`,
           files: [file],
         });
-        sharedViaNativeSheet = true;
+        onMarkBackedUp(now.iso);
+        setStatusMessage({
+          type: 'success',
+          text: `${t(language, 'backupNow')}: ${filename} (Shared)`,
+        });
+        return;
       } catch (shareErr) {
         const errName = shareErr instanceof Error ? shareErr.name : '';
         if (errName === 'AbortError') {
@@ -170,9 +177,7 @@ export function BackupRestoreScreen({
     onMarkBackedUp(now.iso);
     setStatusMessage({
       type: 'success',
-      text: sharedViaNativeSheet
-        ? `${t(language, 'backupNow')}: ${filename} (Shared)`
-        : `${t(language, 'backupNow')}: ${filename}`,
+      text: `${t(language, 'backupNow')}: ${filename}`,
     });
   };
 
@@ -661,7 +666,7 @@ export function BackupRestoreScreen({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".json,application/json"
+              accept=".json,application/json,text/plain,*/*"
               onChange={handleFileChange}
               className="hidden"
             />
