@@ -14,7 +14,7 @@
     "@capacitor/core": "^7.0.0",
     "@capacitor/filesystem": "^7.0.0",
     "@capacitor/share": "^7.0.0",
-    "@codetrix-studio/capacitor-google-auth": "^3.5.0-rc.4",
+    "@codetrix-studio/capacitor-google-auth": "^3.5.0",
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
