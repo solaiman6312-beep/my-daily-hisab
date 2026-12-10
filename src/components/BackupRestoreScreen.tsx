@@ -16,6 +16,7 @@ import { AppState } from '../types/finance';
 import { calculatePendingBackupCount } from '../utils/calculations';
 import { formatDateDDMMYYYY, formatTimestamp, getNowDhaka } from '../utils/money';
 import { validateAndNormalizeState } from '../utils/storage';
+import { saveAndShareJsonBackup } from '../utils/nativeBackup';
 import {
   DRIVE_PERMISSION_DENIED,
   downloadBackupFromGoogleDrive,
@@ -128,57 +129,23 @@ export function BackupRestoreScreen({
     const json = JSON.stringify(exportPayload, null, 2);
     const fileDate = formatDateDDMMYYYY(now.date).replace(/\//g, '-');
     const filename = `my-daily-hisab-backup-${fileDate}.json`;
-    const file = new File([json], filename, { type: 'application/json' });
 
-    const isCapacitor =
-      typeof window !== 'undefined' &&
-      Boolean(
-        (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
-          .Capacitor?.isNativePlatform?.()
-      );
-
-    if (
-      isCapacitor &&
-      typeof navigator !== 'undefined' &&
-      typeof navigator.share === 'function' &&
-      typeof navigator.canShare === 'function' &&
-      navigator.canShare({ files: [file] })
-    ) {
-      try {
-        await navigator.share({
-          title: filename,
-          text: `My Daily Hisab Backup (${filename})`,
-          files: [file],
-        });
-        onMarkBackedUp(now.iso);
-        setStatusMessage({
-          type: 'success',
-          text: `${t(language, 'backupNow')}: ${filename} (Shared)`,
-        });
-        return;
-      } catch (shareErr) {
-        const errName = shareErr instanceof Error ? shareErr.name : '';
-        if (errName === 'AbortError') {
-          return;
-        }
-      }
+    try {
+      const result = await saveAndShareJsonBackup(filename, json);
+      onMarkBackedUp(now.iso);
+      setStatusMessage({
+        type: 'success',
+        text: result.shared
+          ? `${t(language, 'backupNow')}: ${filename} (Saved & Shared)`
+          : `${t(language, 'backupNow')}: ${filename}`,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Backup failed';
+      setStatusMessage({
+        type: 'error',
+        text: msg,
+      });
     }
-
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-
-    onMarkBackedUp(now.iso);
-    setStatusMessage({
-      type: 'success',
-      text: `${t(language, 'backupNow')}: ${filename}`,
-    });
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
