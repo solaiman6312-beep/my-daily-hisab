@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import {
   AppState,
   Category,
@@ -80,6 +82,50 @@ export default function App() {
   useEffect(() => {
     saveAppState(state);
   }, [state]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    let listenerHandle: { remove: () => Promise<void> } | undefined;
+
+    CapacitorApp.addListener('backButton', () => {
+      if (txModalOpen) {
+        setTxModalOpen(false);
+        setEditingTx(null);
+        return;
+      }
+      if (calcOpen) {
+        setCalcOpen(false);
+        return;
+      }
+      if (showTrashModal) {
+        setShowTrashModal(false);
+        return;
+      }
+      if (drawerOpen) {
+        setDrawerOpen(false);
+        return;
+      }
+      if (screen === 'person_loan') {
+        setSelectedPersonId(null);
+        setScreen('loans');
+        return;
+      }
+      if (screen !== 'dashboard') {
+        setScreen('dashboard');
+        return;
+      }
+      void CapacitorApp.exitApp();
+    }).then((handle) => {
+      listenerHandle = handle;
+    });
+
+    return () => {
+      if (listenerHandle) {
+        void listenerHandle.remove();
+      }
+    };
+  }, [screen, drawerOpen, txModalOpen, calcOpen, showTrashModal]);
 
   useEffect(() => {
     const unsub = initGoogleAuth(({ user, hasToken }) => {
