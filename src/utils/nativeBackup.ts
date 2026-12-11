@@ -19,10 +19,14 @@ export async function saveAndShareJsonBackup(
     return { shared: false };
   }
 
+  // Android scoped storage does not allow an app to write directly to the
+  // public Documents directory without the appropriate user-mediated flow.
+  // Write inside the app cache first; the Share plugin then exposes the file
+  // through Android's system share sheet so the user can choose where to save it.
   const writeResult = await Filesystem.writeFile({
     path: filename,
     data: jsonContent,
-    directory: Directory.Documents,
+    directory: Directory.Cache,
     encoding: Encoding.UTF8,
     recursive: true,
   });
