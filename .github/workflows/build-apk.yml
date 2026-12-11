@@ -28,7 +28,7 @@ jobs:
 
       - name: Setup Capacitor Android
         run: |
-          npm install --legacy-peer-deps @capacitor/core@^7.0.0 @capacitor/cli@^7.0.0 @capacitor/android@^7.0.0 @capacitor/filesystem@^7.0.0 @capacitor/share@^7.0.0 @codetrix-studio/capacitor-google-auth
+          npm install --legacy-peer-deps @capacitor/core@^7.0.0 @capacitor/cli@^7.0.0 @capacitor/android@^7.0.0 @capacitor/app@^7.0.0 @capacitor/filesystem@^7.0.0 @capacitor/share@^7.0.0 @codetrix-studio/capacitor-google-auth
           if [ ! -d "android" ]; then
             npx cap init "My Daily Hisab" "com.solaiman.mydailyhisab" --web-dir=dist
             npx cap add android
