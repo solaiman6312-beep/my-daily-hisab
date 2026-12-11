@@ -26,6 +26,15 @@ async function ensureGoogleAuthInit() {
   initialized = true;
 }
 
+export async function initGoogleAuth(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  await ensureGoogleAuthInit();
+}
+
+export function hasInMemoryAccessToken(): boolean {
+  return Boolean(currentAccessToken);
+}
+
 export function isDrivePermissionError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err || '');
   return (
